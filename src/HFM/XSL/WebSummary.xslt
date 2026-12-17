@@ -134,7 +134,17 @@
             <xsl:attribute name="bgcolor">Orange</xsl:attribute>
           </xsl:when>
         </xsl:choose>
-        <xsl:value-of select="ProjectRunCloneGen"/>
+        <xsl:choose>
+          <xsl:when test="Protein/ProjectNumber &gt; 0 and normalize-space(ProjectRunCloneGen) != ''">
+            <a href="https://stats.foldingathome.org/project/{Protein/ProjectNumber}"
+               style="color: inherit; text-decoration: underline;">
+              <xsl:value-of select="ProjectRunCloneGen"/>
+            </a>
+          </xsl:when>
+          <xsl:otherwise>
+            <xsl:value-of select="ProjectRunCloneGen"/>
+          </xsl:otherwise>
+        </xsl:choose>
       </td>
       <td class="table-column" style="text-align: right">
         <xsl:value-of select="format-number(Credit, $NumberFormat)"/>

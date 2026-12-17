@@ -153,7 +153,17 @@
     <tr>
       <th scope="row" class="table-column-alt">Project ID</th>
       <td class="table-column-alt">
-        <xsl:value-of select="ProjectNumber"/>
+        <xsl:choose>
+          <xsl:when test="ProjectNumber &gt; 0">
+            <a href="https://stats.foldingathome.org/project/{ProjectNumber}"
+               style="color: inherit; text-decoration: underline;">
+              <xsl:value-of select="ProjectNumber"/>
+            </a>
+          </xsl:when>
+          <xsl:otherwise>
+            <xsl:value-of select="ProjectNumber"/>
+          </xsl:otherwise>
+        </xsl:choose>
       </td>
     </tr>
     <tr>
