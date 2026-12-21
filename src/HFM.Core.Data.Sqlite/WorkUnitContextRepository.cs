@@ -188,13 +188,14 @@ public class WorkUnitContextRepository : IWorkUnitRepository
     private static async Task<ProteinEntity> GetOrInsertProteinEntity(WorkUnitContext context, WorkUnitModel workUnitModel)
     {
         var p = workUnitModel.CurrentProtein;
+        string core = ResolveProteinCore(p.Core, workUnitModel.WorkUnit.Core);
         var protein = await context.Proteins
             .FirstOrDefaultAsync(x =>
                 x.ProjectID == p.ProjectNumber &&
                 Math.Abs(x.Credit - p.Credit) < 0.001 &&
                 Math.Abs(x.KFactor - p.KFactor) < 0.001 &&
                 x.Frames == p.Frames &&
-                x.Core == p.Core &&
+                x.Core == core &&
                 x.Atoms == p.NumberOfAtoms &&
                 Math.Abs(x.TimeoutDays - p.PreferredDays) < 0.001 &&
                 Math.Abs(x.ExpirationDays - p.MaximumDays) < 0.001).ConfigureAwait(false);
@@ -207,7 +208,7 @@ public class WorkUnitContextRepository : IWorkUnitRepository
                 Credit = workUnitModel.CurrentProtein.Credit,
                 KFactor = workUnitModel.CurrentProtein.KFactor,
                 Frames = workUnitModel.CurrentProtein.Frames,
-                Core = workUnitModel.CurrentProtein.Core,
+                Core = core,
                 Atoms = workUnitModel.CurrentProtein.NumberOfAtoms,
                 TimeoutDays = workUnitModel.CurrentProtein.PreferredDays,
                 ExpirationDays = workUnitModel.CurrentProtein.MaximumDays
@@ -219,6 +220,21 @@ public class WorkUnitContextRepository : IWorkUnitRepository
 
         return protein;
     }
+
+    private static string ResolveProteinCore(string proteinCore, string workUnitCore) =>
+        IsHexCore(proteinCore) &&
+        IsHexCore(workUnitCore) &&
+        !String.Equals(proteinCore, workUnitCore, StringComparison.OrdinalIgnoreCase) &&
+        ConvertToSlotType.FromCoreName(workUnitCore) != SlotType.Unknown
+            ? workUnitCore
+            : proteinCore;
+
+    private static bool IsHexCore(string core) =>
+        core is { Length: 4 } &&
+        core[0] == '0' &&
+        (core[1] == 'x' || core[1] == 'X') &&
+        Uri.IsHexDigit(core[2]) &&
+        Uri.IsHexDigit(core[3]);
 
     private static async Task<PlatformEntity> GetOrInsertPlatformEntity(WorkUnitContext context, WorkUnitModel workUnitModel)
     {
