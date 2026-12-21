@@ -939,6 +939,69 @@ public class WorkUnitContextRepositoryTests
         }
     }
 
+    [TestFixture]
+    public class WhenRecordingWorkUnitCores : WorkUnitContextRepositoryTests
+    {
+        [TestCase("0x22", "0x23", "0x23")]
+        [TestCase("GRO_A8", "0xa8", "GRO_A8")]
+        [TestCase("0x22", null, "0x22")]
+        [TestCase("0x22", "0xFF", "0x22")]
+        [TestCase("0x22", "0x00", "0x22")]
+        [TestCase("0x22", "0X22", "0x22")]
+        public async Task WhenUpdatingWorkUnitsWithProjectCore_ThenUsesEffectiveCore(string proteinCore, string secondUnitCore, string expectedSecondCore)
+        {
+            using var connection = new SqliteConnection("Data Source=:memory:");
+            connection.Open();
+            var repository = new TestableWorkUnitContextRepository(connection);
+            var settings = new ClientSettings
+            {
+                Name = "Client",
+                Server = "localhost",
+                Port = ClientSettings.DefaultPort
+            };
+            var protein = new Protein
+            {
+                ProjectNumber = 1,
+                Core = proteinCore
+            };
+            var firstWorkUnit = new WorkUnit
+            {
+                ProjectID = 1,
+                ProjectRun = 1,
+                Core = proteinCore,
+                CoreVersion = new Version("0.0.20"),
+                Assigned = _assigned
+            };
+            var secondWorkUnit = new WorkUnit
+            {
+                ProjectID = 1,
+                ProjectRun = 2,
+                Core = secondUnitCore,
+                CoreVersion = new Version("8.0.3"),
+                Assigned = _assigned.AddHours(1)
+            };
+
+            long firstID = await repository.UpdateAsync(CreateWorkUnitModel(settings, firstWorkUnit, protein));
+            long secondID = await repository.UpdateAsync(CreateWorkUnitModel(settings, secondWorkUnit, protein));
+
+            Assert.AreEqual(proteinCore, protein.Core);
+            using var context = new WorkUnitContext(connection);
+            var proteins = context.Proteins.OrderBy(x => x.ID).ToList();
+            var workUnits = context.WorkUnits.OrderBy(x => x.ID).ToList();
+            bool switched = !String.Equals(proteinCore, expectedSecondCore, StringComparison.Ordinal);
+            Assert.AreEqual(switched ? 2 : 1, proteins.Count);
+            Assert.AreEqual(2, workUnits.Count);
+            Assert.AreEqual(firstID, workUnits[0].ID);
+            Assert.AreEqual(secondID, workUnits[1].ID);
+            Assert.AreEqual(proteinCore, proteins[0].Core);
+            Assert.AreEqual(expectedSecondCore, proteins[^1].Core);
+            Assert.AreEqual(proteins[0].ID, workUnits[0].ProteinID);
+            Assert.AreEqual(proteins[^1].ID, workUnits[1].ProteinID);
+            Assert.AreEqual("0.0.20", workUnits[0].CoreVersion);
+            Assert.AreEqual("8.0.3", workUnits[1].CoreVersion);
+        }
+    }
+
     private static WorkUnitModel CreateWorkUnitModel(ClientSettings settings, WorkUnit workUnit, Protein protein,
         int slotID = SlotIdentifier.NoSlotID, string processor = null, int? threads = null)
     {
